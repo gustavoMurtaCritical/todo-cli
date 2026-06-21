@@ -1,0 +1,6 @@
+# Local task data — not shared in git
+tasks.json
+
+# Python cache
+__pycache__/
+*.pyc
