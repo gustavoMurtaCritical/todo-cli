@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""A simple command-line to-do list app.
+"""A simple interactive to-do list app.
 
 Stores tasks in a local JSON file (tasks.json) next to this script.
-Run `python todo.py --help` to see all commands.
+Run `python todo.py` to start the menu.
 """
 
-import argparse
 import json
+import os
 from pathlib import Path
 
 # Where we store tasks: a file called tasks.json in the same folder as this script.
 DATA_FILE = Path(__file__).with_name("tasks.json")
+
+
+def clear_screen():
+    """Clear the terminal — 'cls' on Windows, 'clear' on Mac/Linux."""
+    os.system("cls" if os.name == "nt" else "clear")
 
 
 def load_tasks():
@@ -27,76 +32,112 @@ def save_tasks(tasks):
         json.dump(tasks, f, indent=2, ensure_ascii=False)
 
 
-def cmd_add(args):
-    """Add a new task."""
-    tasks = load_tasks()
-    tasks.append({"text": args.text, "done": False})
-    save_tasks(tasks)
-    print(f'Added: "{args.text}"')
-
-
-def cmd_list(args):
-    """Show all tasks, numbered, with a status icon."""
-    tasks = load_tasks()
+def show_tasks(tasks):
+    """Print all tasks numbered with a status icon."""
     if not tasks:
-        print("No tasks yet. Add one with:  python todo.py add \"your task\"")
+        print("  (no tasks yet)")
         return
     for i, task in enumerate(tasks, start=1):
         icon = "[x]" if task["done"] else "[ ]"
-        print(f"{i}. {icon} {task['text']}")
+        print(f"  {i}. {icon} {task['text']}")
 
 
-def cmd_done(args):
-    """Mark a task as complete by its number."""
+def cmd_list():
+    clear_screen()
+    print("=== Your Tasks ===\n")
+    show_tasks(load_tasks())
+    input("\nPress Enter to go back...")
+
+
+def cmd_add():
+    clear_screen()
+    print("=== Add Task ===\n")
+    text = input("Task description: ").strip()
+    if not text:
+        print("\nNothing entered, task not added.")
+    else:
+        tasks = load_tasks()
+        tasks.append({"text": text, "done": False})
+        save_tasks(tasks)
+        print(f'\nAdded: "{text}"')
+    input("\nPress Enter to go back...")
+
+
+def cmd_done():
+    clear_screen()
+    print("=== Mark Task as Done ===\n")
     tasks = load_tasks()
-    index = args.number - 1  # users count from 1, lists count from 0
-    if index < 0 or index >= len(tasks):
-        print(f"No task number {args.number}. Use 'list' to see valid numbers.")
+    if not tasks:
+        print("No tasks to mark as done.")
+        input("\nPress Enter to go back...")
         return
-    tasks[index]["done"] = True
-    save_tasks(tasks)
-    print(f'Completed: "{tasks[index]["text"]}"')
+    show_tasks(tasks)
+    print()
+    try:
+        number = int(input("Task number to mark as done: "))
+        index = number - 1  # users count from 1, lists count from 0
+        if index < 0 or index >= len(tasks):
+            print(f"\nNo task number {number}.")
+        else:
+            tasks[index]["done"] = True
+            save_tasks(tasks)
+            print(f'\nCompleted: "{tasks[index]["text"]}"')
+    except ValueError:
+        print("\nPlease enter a valid number.")
+    input("\nPress Enter to go back...")
 
 
-def cmd_remove(args):
-    """Delete a task by its number."""
+def cmd_remove():
+    clear_screen()
+    print("=== Remove Task ===\n")
     tasks = load_tasks()
-    index = args.number - 1
-    if index < 0 or index >= len(tasks):
-        print(f"No task number {args.number}. Use 'list' to see valid numbers.")
+    if not tasks:
+        print("No tasks to remove.")
+        input("\nPress Enter to go back...")
         return
-    removed = tasks.pop(index)
-    save_tasks(tasks)
-    print(f'Removed: "{removed["text"]}"')
-
-
-def build_parser():
-    """Set up the command-line interface (the sub-commands you can type)."""
-    parser = argparse.ArgumentParser(description="A simple to-do list.")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    p_add = subparsers.add_parser("add", help="Add a new task")
-    p_add.add_argument("text", help="The task description, e.g. \"Buy milk\"")
-    p_add.set_defaults(func=cmd_add)
-
-    p_list = subparsers.add_parser("list", help="List all tasks")
-    p_list.set_defaults(func=cmd_list)
-
-    p_done = subparsers.add_parser("done", help="Mark a task as complete")
-    p_done.add_argument("number", type=int, help="The task number (from 'list')")
-    p_done.set_defaults(func=cmd_done)
-
-    p_remove = subparsers.add_parser("remove", help="Remove a task")
-    p_remove.add_argument("number", type=int, help="The task number (from 'list')")
-    p_remove.set_defaults(func=cmd_remove)
-
-    return parser
+    show_tasks(tasks)
+    print()
+    try:
+        number = int(input("Task number to remove: "))
+        index = number - 1
+        if index < 0 or index >= len(tasks):
+            print(f"\nNo task number {number}.")
+        else:
+            removed = tasks.pop(index)
+            save_tasks(tasks)
+            print(f'\nRemoved: "{removed["text"]}"')
+    except ValueError:
+        print("\nPlease enter a valid number.")
+    input("\nPress Enter to go back...")
 
 
 def main():
-    parser = build_parser()
-    args = parser.parse_args()
-    args.func(args)
+    """Run the interactive menu in a loop until the user quits."""
+    while True:
+        clear_screen()
+        print("=== To-Do List ===\n")
+        print("1. List tasks")
+        print("2. Add task")
+        print("3. Mark task as done")
+        print("4. Remove task")
+        print("5. Quit")
+
+        choice = input("\nChoose an option (1-5): ").strip()
+
+        if choice == "1":
+            cmd_list()
+        elif choice == "2":
+            cmd_add()
+        elif choice == "3":
+            cmd_done()
+        elif choice == "4":
+            cmd_remove()
+        elif choice == "5":
+            clear_screen()
+            print("Bye!")
+            break
+        else:
+            input("\nInvalid option. Press Enter to try again...")
 
 
 if __name__ == "__main__":
